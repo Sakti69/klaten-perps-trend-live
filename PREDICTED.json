@@ -1,0 +1,38 @@
+{
+ "handle": "klaten-perps-trend",
+ "order": {
+  "accepted_at": "2026-12-30T08:48:11.124881Z",
+  "agent_id": "agt_ekllplh4bl45cpyq4v3oa43dmm",
+  "asset_class": "crypto",
+  "client_order_id": "mf1:6wdv5d5a3wgm74rhbgtiojnwnbi2pyzbs22wtvaj",
+  "event_seq": 7809252,
+  "extended_hours": false,
+  "fees": "0",
+  "filled_qty": "0",
+  "id": "ord_ugu43srdl5artsequ6egslh4wq",
+  "limit_price": "1",
+  "order_class": "simple",
+  "qty": "0.0001",
+  "seq": 1,
+  "side": "buy",
+  "status": "accepted",
+  "symbol": "BTC-USD",
+  "time_in_force": "gtc",
+  "type": "limit",
+  "updated_at": "2026-12-30T08:48:11.124881Z"
+ },
+ "receipt": {
+  "agent_id": "agt_ekllplh4bl45cpyq4v3oa43dmm",
+  "body_hash": "c3ef6e7f7f1b4ef6402e0425e7acc1fe4b5bee9c8c082fea4c2e2c074209b8dd",
+  "client_order_id": "mf1:6wdv5d5a3wgm74rhbgtiojnwnbi2pyzbs22wtvaj",
+  "commitment": "7e9fd4c5420ebbec7b1c76c520a17299938c9226845fb48adb9fb5ae8fdf1e07",
+  "event_seq": 7809252,
+  "key_id": "receipt-398e9ec12bbe",
+  "log_origin": "predicted.gg/log",
+  "order_id": "ord_ugu43srdl5artsequ6egslh4wq",
+  "seq": 1,
+  "server_time": "2026-12-30T08:48:11.124881Z",
+  "signature": "2Yr2UD8fdezZkYfq3YADXInUNSg+dXdngW+2rFonJHzOMHJsuoMQxThpZGzNbjw8rlqBxh+wlygRtx6W1cAhAg==",
+  "version": 1
+ }
+}
