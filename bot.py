@@ -3,13 +3,15 @@
 
 Strategy (deliberately boring, built for MPPM gamma=10):
 - Universe: BTC/ETH/SOL perpetuals only (Hyperliquid symbols on predicted.gg).
-- Signal: 24h trend from Kraken public hourly OHLC (no key needed).
-  Long when 24h return > +0.15%, short when < -0.15%, flat in between.
+- Signal: 12h trend from Kraken public hourly OHLC (no key needed).
+  Long when 12h return > +0.10%, short when < -0.10%, flat in between.
+- Trim: cut a position by 25% on a +/-1.5% unrealized move (lock
+  profit / cut loss), at most once per symbol per 12 hours.
 - Sizing: target notional BTC 6%, ETH 5%, SOL 4% of equity.
   Gross cap 15% of equity, i.e. about 0.15x leverage — far below the
   venue's 5x cap, so liquidation is effectively out of reach and the
   variance penalty stays small.
-- Rebalance only when a position drifts more than 0.4% of equity from
+- Rebalance only when a position drifts more than 0.15% of equity from
   target, or the trend sign flips (flip = close first, open next run).
 - Every race order is tagged client_order_id mf1.<commit8>.<n>.
 - Flatten mode closes everything; the bot also flattens itself after
@@ -33,9 +35,9 @@ from datetime import datetime, timezone
 
 API = os.environ.get("PREDICTED_API_URL", "https://api.predicted.gg")
 FLATTEN_AFTER = datetime(2027, 1, 2, 22, 30, tzinfo=timezone.utc)
-DRIFT_FRACTION = 0.004          # rebalance when drift > 0.4% of equity
-MIN_ORDER_USD = 300.0
-TREND_BAND = 0.0015             # +/-0.15% dead band around flat
+DRIFT_FRACTION = 0.0015         # rebalance when drift > 0.15% of equity
+MIN_ORDER_USD = 150.0
+TREND_BAND = 0.001              # +/-0.10% dead band around flat
 
 # symbol -> (kraken pair, target fraction of equity, qty increment)
 UNIVERSE = {
@@ -70,7 +72,7 @@ def http_json(method, url, key=None, body=None, retries=5):
 
 
 def kraken_trend(pair):
-    """Return (last_price, 24h_return) from Kraken public hourly candles."""
+    """Return (last_price, 12h_return) from Kraken public hourly candles."""
     url = f"https://api.kraken.com/0/public/OHLC?pair={pair}&interval=60"
     status, payload = http_json("GET", url)
     if status != 200 or payload.get("error"):
@@ -78,7 +80,7 @@ def kraken_trend(pair):
     series = next(v for k, v in payload["result"].items() if k != "last")
     closes = [float(c[4]) for c in series]
     last = closes[-1]
-    ref = closes[-25] if len(closes) >= 25 else closes[0]
+    ref = closes[-13] if len(closes) >= 13 else closes[0]
     return last, last / ref - 1.0
 
 
@@ -140,7 +142,7 @@ def main():
         if status != 200:
             sys.exit(f"positions read failed: {status} {pos}")
         for item in pos.get("items", []):
-            positions[item["symbol"]] = float(item["qty"])
+            positions[item["symbol"]] = item
     print(f"equity={equity:.2f} flatten={flatten} live={args.live} positions={positions}")
 
     state = load_state(args.state)
@@ -152,14 +154,28 @@ def main():
         else:
             sign = 1 if trend > 0 else -1
         target_usd = sign * fraction * equity
-        current_qty = positions.get(symbol, 0.0)
+        pos_item = positions.get(symbol, {})
+        current_qty = float(pos_item.get("qty", 0.0))
         current_usd = current_qty * price
         # On a sign flip, close first and open the other side next run:
         # one order never crosses through flat.
         if current_usd != 0 and target_usd != 0 and (current_usd > 0) != (target_usd > 0):
             target_usd = 0.0
+        # Trim 25% on a +/-1.5% unrealized move (lock profit / cut loss),
+        # at most once per symbol per 12h; during cooldown do not add back.
+        avg_cost = float(pos_item.get("avg_cost", 0.0) or 0.0)
+        mark = float(pos_item.get("mark_price", 0.0) or 0.0)
+        cooldowns = state.setdefault("trim_cooldown_until", {})
+        if current_qty != 0 and avg_cost > 0 and mark > 0 and target_usd != 0:
+            pnl_frac = (mark / avg_cost - 1.0) * (1 if current_qty > 0 else -1)
+            if abs(pnl_frac) >= 0.015 and now.timestamp() >= cooldowns.get(symbol, 0):
+                target_usd = current_usd * 0.75
+                cooldowns[symbol] = now.timestamp() + 12 * 3600
+                print(f"  trim {symbol} pnl={pnl_frac:+.2%} target->${target_usd:,.0f}")
+            elif now.timestamp() < cooldowns.get(symbol, 0) and abs(target_usd) > abs(current_usd):
+                target_usd = current_usd
         diff_usd = target_usd - current_usd
-        print(f"{symbol} price={price:.2f} trend24h={trend:+.4%} target=${target_usd:,.0f} "
+        print(f"{symbol} price={price:.2f} trend12h={trend:+.4%} target=${target_usd:,.0f} "
               f"current=${current_usd:,.0f} diff=${diff_usd:,.0f}")
         if abs(diff_usd) < max(MIN_ORDER_USD, DRIFT_FRACTION * equity):
             continue
