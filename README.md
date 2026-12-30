@@ -15,13 +15,13 @@ deliberately boring:
 
 - **Universe:** BTC, ETH and SOL perpetuals only
   (`BTC-PERP.HYPERLIQUID`, `ETH-PERP.HYPERLIQUID`, `SOL-PERP.HYPERLIQUID`).
-- **Signal:** 24-hour trend from Kraken public hourly OHLC. Long above
-  +0.15%, short below -0.15%, flat inside the band.
+- **Signal:** 12-hour trend from Kraken public hourly OHLC. Long above
+  +0.10%, short below -0.10%, flat inside the band.
 - **Sizing:** target notional BTC 6%, ETH 5%, SOL 4% of equity.
   Gross exposure is capped at 15% of equity — roughly 0.15x leverage
   against a 5x venue cap — so a liquidation is effectively unreachable
   and drawdowns stay small.
-- **Rebalancing:** only when a position drifts more than 0.4% of equity
+- **Rebalancing:** only when a position drifts more than 0.15% of equity
   from target or the trend sign flips. A flip closes first and opens
   the other side on the next run; one order never crosses through flat.
 - **Flatten:** everything is closed ahead of the race deadline
